@@ -32,6 +32,25 @@ Giriş məlumatları:
 - İstifadəçi: `admin`
 - Şifrə: `admin123`
 
+## Demo məlumatlar
+
+Lokal Docker-də baza boş olanda backend avtomatik demo məlumatlar əlavə edir: 3 filial, 6 işçi, 24 məhsul,
+5 şirkət, 11 müştəri, ~40 satış (nağd, nisyə, beh, qaytarma), mal alışları, transferlər və kassa əməliyyatları.
+Tarixlər son 30 günə paylanır ki, hesabatlar və tarixçələr dolu görünsün.
+
+| İstifadəçi | Şifrə | Rol | Filial |
+| :--- | :--- | :--- | :--- |
+| `admin` | `admin123` | ADMIN | Baş Ofis / Anbar |
+| `menecer` | `demo123` | MANAGER | Baş Ofis / Anbar |
+| `satici1`, `satici2` | `demo123` | SELLER | Baş Ofis / Anbar |
+| `mudur` | `demo123` | MUDUR | Yasamal Filialı |
+| `satici3` | `demo123` | SELLER | Yasamal Filialı |
+| `satici4` | `demo123` | SELLER | Nərimanov Filialı |
+
+- Söndürmək üçün `.env`-də `DEMO_DATA=false` yazın.
+- Demo məlumatları sıfırdan yaratmaq üçün bazanı silib yenidən işə salın (bütün məlumatlar silinir): `docker compose down -v`
+- Serverdə (deploy) bu funksiya default olaraq sönülüdür.
+
 ## Mühit dəyişənləri (`.env`)
 
 DB şifrəsi və `JWT_SECRET` kodda saxlanılmır, kök qovluqdakı `.env` faylından oxunur. Bu fayl git-ə düşmür.
