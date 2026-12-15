@@ -27,16 +27,21 @@ Video presentation: https://youtu.be/h_vYt9ejSrE
 9. [Roles and permissions](#roles-and-permissions)
 10. [Business rules](#business-rules)
 11. [AI reorder suggestions](#ai-reorder-suggestions)
-12. [API reference](#api-reference)
-13. [Testing](#testing)
-14. [CI/CD](#cicd)
-15. [Troubleshooting](#troubleshooting)
-16. [Legacy SWRMS API v1 prototype](#legacy-swrms-api-v1-prototype)
-17. [Team](#team)
+12. [Monitoring and alerting](#monitoring-and-alerting)
+13. [API reference](#api-reference)
+14. [Testing](#testing)
+15. [CI/CD](#cicd)
+16. [Troubleshooting](#troubleshooting)
+17. [Legacy SWRMS API v1 prototype](#legacy-swrms-api-v1-prototype)
+18. [Team](#team)
 
 ---
 
 ## Features
+
+The main user flows are written up as use cases in [docs/use-cases.md](docs/use-cases.md):
+selling at the till, returning goods, reordering with AI suggestions, and responding to a
+low-stock alert.
 
 | Area | Page | What you can do |
 | :--- | :--- | :--- |
@@ -53,6 +58,7 @@ Video presentation: https://youtu.be/h_vYt9ejSrE
 | Reports | **Hesabatlar** (`/reports`) | Income, expenses by category, net cash, turnover, cost of goods, gross profit and per-seller performance for any date range |
 | Administration | **İşçilər** / **Filiallar** (`/users`, `/stores`) | Manage employees, roles, passwords and branches |
 | AI | **AI Sifariş** (`/ai-reorder`) | An AI model (OpenAI or Claude) suggests which products to reorder and how many, from stock and recent sales; checked against business rules, with a rule-based fallback |
+| Monitoring | Grafana dashboard (http://localhost:3001) | System, business and AI metrics with thresholds; alerts sent to Telegram |
 
 ## Tech stack
 
@@ -102,7 +108,10 @@ Backend packages (`retail-backend/src/main/java/com/retail/app`):
 | :--- | :--- |
 | `retail-backend/` | Spring Boot backend (Maven wrapper, Dockerfile) |
 | `retail-frontend/` | React frontend (Dockerfile, `nginx.conf`) |
-| `docker-compose.yml` | Database, backend and frontend services |
+| `docker-compose.yml` | Database, backend, frontend and monitoring services |
+| `monitoring/` | Prometheus alert rules, Alertmanager (Telegram) and Grafana dashboard |
+| `docs/use-cases.md` | The four main use cases, their error paths and the demo order |
+| `docs/monitoring.md` | Metrics, thresholds, Telegram setup and alert response steps |
 | `scripts/run-docker.sh` | Build, start, wait until ready, open the browser, follow logs |
 | `.idea/runConfigurations/` | PyCharm run configuration **Retail (Docker)** |
 | `.env.example` | Template for local environment variables |
@@ -160,7 +169,10 @@ docker compose down -v     # stop and DELETE all data (fresh database)
 | :--- | :--- |
 | Application | http://localhost:3000 |
 | Backend API | http://localhost:8080/api |
-| Backend health | http://localhost:8080/actuator/health |
+| Backend health | http://localhost:8081/actuator/health (this computer only) |
+| Grafana dashboard | http://localhost:3001 (this computer only) |
+| Prometheus alerts | http://localhost:9090/alerts (this computer only) |
+| Alertmanager | http://localhost:9093 (this computer only) |
 | PostgreSQL | `localhost:5439`, database `retail_db` (user and password from `.env`) |
 
 ## Demo data and accounts
@@ -206,6 +218,8 @@ Real values live in `.env`, which is git-ignored. `.env.example` is the committe
 | `OPENAI_API_KEY` | backend | OpenAI API key for AI reorder suggestions (used first when set; the account needs credits). Never sent to the browser |
 | `OPENAI_MODEL` | backend | OpenAI model, default `gpt-5.4-mini` |
 | `ANTHROPIC_API_KEY` | backend | Claude API key, used when no OpenAI key is set. With neither key, the page uses the rule-based suggestions only |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | alertmanager | Telegram bot and chat for alert notifications ([setup](docs/monitoring.md#telegram-setup)). Empty: alerts show only in Grafana and Alertmanager |
+| `GRAFANA_ADMIN_PASSWORD` | grafana | Grafana admin password (the dashboard itself opens read-only without login) |
 
 Changing `JWT_SECRET` logs everyone out (old tokens stop working). Changing the database password
 after the volume was created has no effect on the existing database; run `docker compose down -v` to
@@ -365,6 +379,28 @@ cd retail-backend && AI_EVAL=true ./mvnw test -Dtest=ReorderEvaluationTest
 The report (decision accuracy, check pass rate, fallback rate, response time p50/p95) is written to
 `retail-backend/target/ai-eval/report.md`. Set `AI_EVAL_RUNS=3` to run every case three times.
 
+## Monitoring and alerting
+
+Prometheus collects the backend's metrics every 10 seconds, Alertmanager sends alerts to Telegram,
+and Grafana (http://localhost:3001) shows them on the dashboard **Retail POS - Overview**.
+
+| Category | Metric | Alert threshold |
+| :--- | :--- | :--- |
+| System | Backend up | down for 1 minute |
+| System | API error rate (HTTP 5xx) | > 5% for 2 minutes |
+| System | API p95 response time | > 1 s for 5 minutes |
+| Business | Products at or below minimum stock, per branch | > 5 products |
+| Business | Sales and returns today, per branch | dashboard only |
+| AI | AI fallback rate | > 50% over 30 minutes |
+| AI | AI p95 response time | > 15 s |
+
+Every Telegram alert names the metric, its value and the threshold, and points to the response
+steps. The reasons for each threshold, the Telegram setup, the live-demo steps and the response
+steps are in [docs/monitoring.md](docs/monitoring.md).
+
+The backend's actuator (health and Prometheus metrics) runs on its own port, 8081, which only the
+Docker network and this computer can reach; Nginx does not expose it.
+
 ## API reference
 
 All paths start with `/api`. Send `Authorization: Bearer <token>` except for `/api/auth/*`.
@@ -440,8 +476,10 @@ The response contains `token`, `role`, `fullName`, `storeId` and `storeName`.
 | GET | `/ai/reorder-suggestions?storeId=` | AI reorder suggestions for a branch (ADMIN any branch; MANAGER, MUDUR own branch) |
 | GET | `/ai/status` | Whether the AI is configured (`aiEnabled`) |
 
-Errors from the admin safe, cash-editing and AI endpoints are returned as HTTP 400 with
-`{"message": "..."}`.
+A rejected request (a business rule, for example not enough stock) returns HTTP 400 with
+`{"message": "..."}`, which the pages show to the user. Unexpected server errors return HTTP 500
+with a general message; the details go only to the backend log. A missing or expired login
+returns 403.
 
 ## Testing
 
