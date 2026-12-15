@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Container, Card, Table, Button, Modal, Form, Row, Col, Spinner } from 'react-bootstrap';
 import { FaBuilding, FaWallet, FaMoneyBillWave } from 'react-icons/fa';
 import { getAllStores } from '../api/storeService';
-import { getManagerBalance } from '../api/financeService';
+import { getManagerBalance, getManagerSafeHistory } from '../api/financeService';
 import { getAllCompanies, payFromManagerSafe } from '../api/companyService';
 import { formatCurrency } from '../utils/currency';
 import { getCurrentUser } from '../api/authService';
@@ -17,6 +17,7 @@ const AdminSafePage = () => {
     const [loading, setLoading] = useState(true);
 
     const [companies, setCompanies] = useState([]);
+    const [history, setHistory] = useState([]);
     
     // Payment Modal State
     const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -35,9 +36,13 @@ const AdminSafePage = () => {
         try {
             const storesData = await getAllStores();
             const storesList = Array.isArray(storesData) ? storesData : (storesData.data || []);
-            const allowedStores = isSuperAdmin 
-                ? storesList 
-                : storesList.filter(st => user.managedStoreIds && user.managedStoreIds.map(String).includes(String(st.id)));
+            // Müdür yalnız öz filialını görür (managedStoreIds yoxdursa öz storeId-si)
+            const myStoreIds = (user.managedStoreIds && user.managedStoreIds.length > 0)
+                ? user.managedStoreIds
+                : [user.storeId];
+            const allowedStores = isSuperAdmin
+                ? storesList
+                : storesList.filter(st => myStoreIds.map(String).includes(String(st.id)));
             setStores(allowedStores);
 
             const compsData = await getAllCompanies();
@@ -55,6 +60,9 @@ const AdminSafePage = () => {
             // Or maybe just let them see per store. For now, we will show per store.
             
             setStoreBalances(balances);
+
+            const historyData = await getManagerSafeHistory(isSuperAdmin ? null : user.storeId);
+            setHistory(Array.isArray(historyData) ? historyData : []);
         } catch (error) {
             console.error("Məlumatlar yüklənərkən xəta:", error);
         } finally {
@@ -160,6 +168,49 @@ const AdminSafePage = () => {
                             </tbody>
                         </Table>
                     )}
+                </Card.Body>
+            </Card>
+
+            <Card className="shadow-sm mt-4">
+                <Card.Header className="bg-white fw-bold border-bottom">
+                    Admin Kassası Əməliyyatları
+                </Card.Header>
+                <Card.Body className="p-0">
+                    <Table responsive hover className="m-0 align-middle">
+                        <thead className="bg-light">
+                            <tr>
+                                <th className="px-3">Tarix</th>
+                                <th>Filial</th>
+                                <th>Növ</th>
+                                <th>Təsvir</th>
+                                <th>İcraçı</th>
+                                <th className="text-end px-3">Məbləğ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {history.map(t => (
+                                <tr key={t.id}>
+                                    <td className="px-3 small">{t.date ? new Date(t.date).toLocaleString('az-AZ', { dateStyle: 'short', timeStyle: 'short' }) : '-'}</td>
+                                    <td className="small">{t.store?.name || '-'}</td>
+                                    <td>
+                                        {t.type === 'DEPOSIT'
+                                            ? <span className="badge bg-success">Kassadan transfer</span>
+                                            : <span className="badge bg-dark">Şirkətə ödəniş</span>}
+                                    </td>
+                                    <td className="small">{t.description}</td>
+                                    <td className="small text-muted">{t.userFullName || '-'}</td>
+                                    <td className={`text-end px-3 fw-bold ${t.amount >= 0 ? 'text-success' : 'text-danger'}`}>
+                                        {formatCurrency(t.amount)}
+                                    </td>
+                                </tr>
+                            ))}
+                            {!loading && history.length === 0 && (
+                                <tr><td colSpan="6" className="text-center py-4 text-muted">
+                                    Hələ əməliyyat yoxdur. Kassa səhifəsində "Kassa Transferi" ilə pul köçürün.
+                                </td></tr>
+                            )}
+                        </tbody>
+                    </Table>
                 </Card.Body>
             </Card>
 

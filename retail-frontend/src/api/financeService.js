@@ -58,6 +58,13 @@ export const getManagerBalance = async (storeId = null) => {
     }
 };
 
+// 5.1 Admin kassasının tarixçəsi (storeId boşdursa Admin bütün filialları görür)
+export const getManagerSafeHistory = async (storeId = null) => {
+    const params = storeId ? { storeId } : {};
+    const response = await axios.get(`${API_URL}/manager-safe`, { params });
+    return response.data;
+};
+
 // 6. Müdürün kassasına köçür
 export const transferToManagerSafe = async (amount, storeId = null) => {
     // amount query string kimi göndərilməlidir

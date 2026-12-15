@@ -2,6 +2,7 @@ package com.retail.app.controller;
 
 import com.retail.app.model.Company;
 import com.retail.app.service.CompanyService;
+import com.retail.app.service.SafeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,6 +11,7 @@ import com.retail.app.model.CashTransaction;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/companies")
@@ -18,6 +20,7 @@ import java.util.List;
 public class CompanyController {
 
     private final CompanyService companyService;
+    private final SafeService safeService;
 
     // 1. Bütün şirkətləri gətir (Filtr ilə)
     @GetMapping
@@ -58,6 +61,20 @@ public class CompanyController {
         companyService.payToCompany(id, amount);
         return ResponseEntity.ok("Ödəniş uğurla edildi və kassadan çıxıldı.");
 
+    }
+
+    // 6.1 Admin kassasından şirkətə ödəniş (Borc azalır, filial kassasına toxunmur)
+    // URL: POST /api/companies/{id}/pay-from-manager?amount=300&storeId=1
+    @PostMapping("/{id}/pay-from-manager")
+    public ResponseEntity<?> payFromManagerSafe(@PathVariable Long id,
+                                                @RequestParam BigDecimal amount,
+                                                @RequestParam(required = false) Long storeId) {
+        try {
+            safeService.payCompany(id, amount, storeId);
+            return ResponseEntity.ok(Map.of("message", "Ödəniş Admin kassasından edildi."));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     // 7. Mal Alışı (Nisyə mal alırıq -> Borc artır)

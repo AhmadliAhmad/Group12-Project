@@ -115,6 +115,62 @@ public class FinanceService {
         return cashTransactionRepository.save(tx);
     }
 
+    // 3.1 Əməliyyatı Redaktə Et (yalnız əl ilə daxil edilmiş Mədaxil / Məxaric)
+    // Satış, alış, qaytarma, borc və transfer yazıları başqa məlumatlarla bağlıdır
+    // (satışın ödənişi, şirkət/müştəri borcu və s.), ona görə onlar burada dəyişdirilmir.
+    @Transactional
+    public CashTransaction updateTransaction(Long id, TransactionRequest request) {
+        User currentUser = securityUtils.getCurrentUser();
+
+        CashTransaction tx = cashTransactionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Əməliyyat tapılmadı: " + id));
+
+        boolean isAdmin = currentUser.getRole() == Role.ADMIN;
+        if (!isAdmin && currentUser.getRole() != Role.MANAGER) {
+            throw new RuntimeException("Səlahiyyətiniz yoxdur! Əməliyyatı yalnız Admin və ya Menecer redaktə edə bilər.");
+        }
+        if (!isAdmin && (currentUser.getStore() == null || tx.getStore() == null
+                || !tx.getStore().getId().equals(currentUser.getStore().getId()))) {
+            throw new RuntimeException("Bu əməliyyat sizin filiala aid deyil!");
+        }
+        if (!isEditable(tx)) {
+            throw new RuntimeException("Bu əməliyyat avtomatik yaradılıb (satış, alış, borc və ya transfer) və redaktə edilə bilməz.");
+        }
+
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) == 0) {
+            throw new RuntimeException("Məbləğ düzgün deyil!");
+        }
+
+        // Növ (Mədaxil / Məxaric) və mağaza dəyişmir, işarə növə görə təyin olunur
+        BigDecimal amount = request.getAmount().abs();
+        tx.setAmount(tx.getType() == TransactionType.EXPENSE ? amount.negate() : amount);
+        tx.setDescription(request.getDescription());
+
+        if (tx.getType() == TransactionType.EXPENSE) {
+            tx.setExpenseCategory(request.getExpenseCategory());
+        }
+
+        // İşçi seçilibsə dəyiş (seçilməyibsə köhnə işçi qalır)
+        if (request.getSellerId() != null) {
+            User seller = userRepository.findById(request.getSellerId())
+                    .orElseThrow(() -> new RuntimeException("Seçilən işçi tapılmadı"));
+            if (!isAdmin && (seller.getStore() == null || !seller.getStore().getId().equals(tx.getStore().getId()))) {
+                throw new RuntimeException("Seçilən işçi bu filiala aid deyil!");
+            }
+            tx.setUser(seller);
+        }
+
+        return cashTransactionRepository.save(tx);
+    }
+
+    /** Yalnız əl ilə daxil edilmiş, başqa məlumata bağlı olmayan Mədaxil / Məxaric redaktə edilə bilər. */
+    public static boolean isEditable(CashTransaction tx) {
+        boolean manualType = tx.getType() == TransactionType.INCOME || tx.getType() == TransactionType.EXPENSE;
+        boolean linked = tx.getRelatedEntityId() != null; // alış, şirkət və ya müştəri ödənişi
+        boolean storePayment = tx.getDescription() != null && tx.getDescription().startsWith("Mağaza ödənişi");
+        return manualType && !linked && !storePayment;
+    }
+
     // 4. Sistem daxili istifadə üçün (Overloading)
     public CashTransaction createTransaction(CashTransaction transaction) {
         return cashTransactionRepository.save(transaction);

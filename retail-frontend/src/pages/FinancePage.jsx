@@ -145,6 +145,13 @@ const FinancePage = () => {
         setShowModal(true);
     };
 
+    // Yalnız əl ilə daxil edilmiş Mədaxil / Məxaric redaktə olunur (backend-dəki qayda ilə eyni).
+    // Satış, alış, borc və transfer yazıları başqa məlumatlarla bağlıdır.
+    const isEditable = (t) =>
+        (t.type === 'INCOME' || t.type === 'EXPENSE') &&
+        t.relatedEntityId == null &&
+        !(t.description || '').startsWith('Mağaza ödənişi');
+
     const handleEdit = (t) => {
         setTransactionType(parseFloat(t.amount) > 0 ? 'INCOME' : 'EXPENSE');
         setFormData({ amount: Math.abs(t.amount).toString(), description: t.description || "" });
@@ -186,7 +193,7 @@ const FinancePage = () => {
             loadData(); 
         } catch (error) {
             console.error(error);
-            alert("Xəta baş verdi.");
+            alert(error.response?.data?.message || "Xəta baş verdi.");
         }
     };
 
@@ -204,7 +211,7 @@ const FinancePage = () => {
             loadData();
         } catch (error) {
             console.error(error);
-            alert("Köçürmə zamanı xəta baş verdi.");
+            alert(error.response?.data?.message || "Köçürmə zamanı xəta baş verdi.");
         }
     };
 
@@ -350,7 +357,9 @@ const FinancePage = () => {
 
                                     {canEditAndDelete && (
                                         <td>
-                                            <Button variant="outline-primary" size="sm" className="me-2" onClick={() => handleEdit(t)}><FaEdit/></Button>
+                                            {isEditable(t) && (
+                                                <Button variant="outline-primary" size="sm" className="me-2" title="Redaktə et" onClick={() => handleEdit(t)}><FaEdit/></Button>
+                                            )}
                                             <Button variant="outline-danger" size="sm" onClick={() => handleDelete(t.id)}><FaTrash/></Button>
                                         </td>
                                     )}
