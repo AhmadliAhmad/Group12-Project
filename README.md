@@ -1,65 +1,114 @@
-# SWRMS — Sanitary Ware Retail Management System (API Prototype v1)
+# Retail Project
 
-## Overview
-First functional REST API prototype for the **Sanitary Ware Retail Management System (SWRMS)**. Built with Java 21 and Spring Boot 3.4.1 using in-memory mocked data to validate the resource-oriented API contract, Bearer token Role-Based Access Control (RBAC), payload validation, and structured JSON envelopes prior to connecting a production database.
+Spring Boot 3 / Java 21 backend, React frontend və PostgreSQL verilənlər bazasından ibarət satış idarəetmə tətbiqi.
 
-> **Note on Persistence:** Mock product data is stored in memory and resets automatically whenever the server restarts.
+## Repo strukturu
 
----
+| Qovluq | Nədir |
+| :--- | :--- |
+| `retail-backend/` | Spring Boot backend |
+| `retail-frontend/` | React frontend (Nginx ilə servis olunur) |
+| `scripts/` | Docker ilə işə salma skripti |
+| `.github/workflows/` | Backend və frontend üçün CI/CD pipeline-ları |
+| `swrms-api-v1/` | Əvvəlki SWRMS API prototipi (v1), sənədləri və [Contributors](swrms-api-v1/CONTRIBUTORS.md) siyahısı |
 
-## Installation & Running
+Video təqdimat: https://youtu.be/h_vYt9ejSrE
 
-### Prerequisites
-- **Java 21+**
-- **Maven 3.9+** (or the included Maven Wrapper `./mvnw`)
+## PyCharm-da bir kliklə işə salmaq
 
-### Steps
-1. Clone the repository:
+Tələblər:
 
-   ```bash
-   git clone https://github.com/AhmadliAhmad/Group12-Project.git
-   cd Group12-Project
-   ```
+- Docker Desktop işlək vəziyyətdə olmalıdır.
+- PyCharm-da **Shell Script** plagini aktiv olmalıdır (standart olaraq daxildir).
 
-2. Run the application:
+1. PyCharm-da məhz bu kök qovluğu açın: `retail_project`.
+2. Yuxarıdakı Run siyahısından **Retail (Docker)** seçin.
+3. **Run** düyməsini basın.
 
-   ```bash
-   ./mvnw spring-boot:run
-   ```
+İlk start zamanı Docker image-ləri və Maven/npm paketləri yükləndiyi üçün bir neçə dəqiqə çəkə bilər. Sistem hazır olanda brauzer avtomatik `http://localhost:3000` ünvanında açılacaq. PyCharm-da prosesi dayandırdıqda konteynerlər də dayandırılır.
 
-   On Windows, use `mvnw.cmd spring-boot:run`.
+Giriş məlumatları:
 
-3. Open the HTML greeting page in your browser:
+- İstifadəçi: `admin`
+- Şifrə: `admin123`
 
-   ```text
-   http://localhost:8080/api/v1/greeting
-   ```
+## Mühit dəyişənləri (`.env`)
 
-## Mock Tokens & Test Data
+DB şifrəsi və `JWT_SECRET` kodda saxlanılmır, kök qovluqdakı `.env` faylından oxunur. Bu fayl git-ə düşmür.
+`scripts/run-docker.sh` `.env` yoxdursa onu `.env.example`-dan avtomatik yaradır (təsadüfi `JWT_SECRET` ilə).
+Əl ilə yaratmaq üçün:
 
-All `/api/v1/products` endpoints require an `Authorization: Bearer <token>` header:
-
-| Role | Token | Permissions & Initial Resources |
-|---|---|---|
-| Regular User A | `user-a-token` | Full CRUD on own products (`prod_101`, `prod_102`); `403 Forbidden` on User B's resources |
-| Regular User B | `user-b-token` | Full CRUD on own products (`prod_103`, `prod_104`); `403 Forbidden` on User A's resources |
-| Administrator | `admin-token` | Full CRUD access across all products in the system |
-
-Non-existent ID for `404 Not Found` testing: `prod_9999`.
-
-- Full API Reference: See [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md).
-- Postman Collection: Import `swrms_v1_postman_collection.json`.
-
-## Contributors & Git Activity
-
-See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for detailed role breakdowns:
-
-Yavar Jafarli (20489) — Project architecture, /api/v1/products CRUD operations, in-memory mock data setup, and Bearer token RBAC.
-
-Youtube Video Link : https://youtu.be/h_vYt9ejSrE
-
-Ahmad Ahmadli (20012) — Request payload validation, JSON envelope responses, HTML greeting endpoint, Postman collection, and API documentation.
-
-```text
-18  AhmadliAhmad
+```bash
+cp .env.example .env
 ```
+
+## Terminaldan Docker ilə işə salmaq
+
+Avtomatik brauzer açılması və logların izlənməsi:
+
+```bash
+./scripts/run-docker.sh
+```
+
+Arxa planda əl ilə işə salmaq:
+
+```bash
+docker compose up --build -d
+```
+
+Dayandırmaq:
+
+```bash
+docker compose down
+```
+
+Verilənlər bazasını da tam təmizləmək lazım olarsa (bütün məlumatları silir):
+
+```bash
+docker compose down -v
+```
+
+## Ünvanlar
+
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:8080/api
+- Backend health: http://localhost:8080/actuator/health
+- PostgreSQL: `localhost:5439` (`retail_db`, istifadəçi/şifrə: `postgres`)
+
+PostgreSQL məlumatları `retail_postgres_data` Docker volume-da saxlanır və adi restart zamanı itmir.
+
+## Lokal development
+
+Yalnız verilənlər bazasını Docker-da başladın:
+
+```bash
+docker compose up -d database
+```
+
+Backend:
+
+```bash
+cd retail-backend
+./mvnw spring-boot:run
+```
+
+Frontend (başqa terminalda):
+
+```bash
+cd retail-frontend
+npm ci
+npm start
+```
+
+Frontend-in lokal `.env` faylı API-ni `http://localhost:8080/api` ünvanına yönəldir.
+
+## CI/CD pipeline-ları
+
+`.github/workflows/` qovluğunda iki pipeline var. Hər biri `main` branch-ına push olunanda (məsələn PR merge ediləndə) yalnız öz qovluğu dəyişibsə işə düşür; GitHub-un **Actions** bölməsindən əl ilə də başlatmaq olar.
+
+- `backend-pipeline.yml`: `retail-backend/` dəyişəndə backend image-ını build edib Docker Hub-a yükləyir və serverdə backend-i yeniləyir.
+- `frontend-pipeline.yml`: `retail-frontend/` dəyişəndə eyni işi frontend üçün görür.
+
+İşləməsi üçün repo-nun **Settings → Secrets and variables → Actions** bölməsində bu secret-lər olmalıdır:
+`DOCKER_USERNAME`, `DOCKER_PASSWORD`, `HOST`, `USERNAME`, `PASSWORD`.
+Image adları `DOCKER_USERNAME/retail-backend:latest` və `DOCKER_USERNAME/retail-frontend:latest` olur; serverdəki `/root/docker-compose.yml` bu adlardan istifadə etməlidir.
