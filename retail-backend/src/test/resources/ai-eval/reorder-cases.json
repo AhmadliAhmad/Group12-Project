@@ -1,0 +1,102 @@
+{
+  "description": "Test set for the AI reorder advisor. Each case is one branch snapshot; expectReorder is the team's decision under the reorder policy (14 days of cover plus minimum stock, critical products always reordered, recent 7-day pace counts when it is clearly faster or has stopped). Borderline products were left out so every label is clear-cut.",
+  "cases": [
+    {
+      "id": "C01", "title": "Normal week, main warehouse",
+      "products": [
+        { "productId": 101, "name": "Unitaz Vitra S50", "stock": 3, "reserved": 0, "minStock": 5, "sold7": 2, "sold30": 9, "expectReorder": true, "note": "below minimum stock" },
+        { "productId": 102, "name": "Lavabo 60 sm", "stock": 40, "reserved": 0, "minStock": 5, "sold7": 2, "sold30": 8, "expectReorder": false, "note": "about 5 months of stock" },
+        { "productId": 103, "name": "Smesitel Grohe Eurosmart", "stock": 6, "reserved": 0, "minStock": 3, "sold7": 4, "sold30": 15, "expectReorder": true, "note": "about 10 days of cover" },
+        { "productId": 104, "name": "Sifon plastik", "stock": 120, "reserved": 0, "minStock": 20, "sold7": 10, "sold30": 45, "expectReorder": false, "note": "about 80 days of cover" }
+      ]
+    },
+    {
+      "id": "C02", "title": "Reserved units hide a shortage",
+      "products": [
+        { "productId": 201, "name": "Vanna 170 sm", "stock": 4, "reserved": 3, "minStock": 2, "sold7": 1, "sold30": 4, "expectReorder": true, "note": "only 1 sellable after reservations" },
+        { "productId": 202, "name": "Duş kabinası 90x90", "stock": 5, "reserved": 4, "minStock": 1, "sold7": 0, "sold30": 2, "expectReorder": true, "note": "sellable 1 = minimum" },
+        { "productId": 203, "name": "Klozet qapağı", "stock": 30, "reserved": 0, "minStock": 5, "sold7": 3, "sold30": 10, "expectReorder": false, "note": "about 2 months of stock" }
+      ]
+    },
+    {
+      "id": "C03", "title": "Sudden demand spike",
+      "products": [
+        { "productId": 301, "name": "Su qızdırıcısı Ariston 80L", "stock": 10, "reserved": 0, "minStock": 2, "sold7": 8, "sold30": 10, "expectReorder": true, "note": "8 sold this week, stock lasts about 9 days at this pace" },
+        { "productId": 302, "name": "Radiator 500x800", "stock": 14, "reserved": 0, "minStock": 3, "sold7": 10, "sold30": 12, "expectReorder": true, "note": "heating season started, about 10 days of cover" },
+        { "productId": 303, "name": "Kran 1/2 dyuym", "stock": 200, "reserved": 0, "minStock": 30, "sold7": 15, "sold30": 60, "expectReorder": false, "note": "about 3 months of stock" }
+      ]
+    },
+    {
+      "id": "C04", "title": "Demand has stopped",
+      "products": [
+        { "productId": 401, "name": "Kombi Baxi 24kW", "stock": 6, "reserved": 0, "minStock": 2, "sold7": 0, "sold30": 18, "expectReorder": false, "note": "no sales in the last 7 days and still above minimum" },
+        { "productId": 402, "name": "Hamam aksesuar dəsti", "stock": 25, "reserved": 0, "minStock": 5, "sold7": 3, "sold30": 12, "expectReorder": false, "note": "about 2 months of stock" },
+        { "productId": 403, "name": "Silikon germetik", "stock": 3, "reserved": 0, "minStock": 10, "sold7": 6, "sold30": 25, "expectReorder": true, "note": "below minimum stock" }
+      ]
+    },
+    {
+      "id": "C05", "title": "New products without sales",
+      "products": [
+        { "productId": 501, "name": "Smart unitaz (yeni model)", "stock": 2, "reserved": 0, "minStock": 0, "sold7": 0, "sold30": 0, "expectReorder": false, "note": "no demand yet and no minimum set" },
+        { "productId": 502, "name": "Kafel kəsən alət", "stock": 0, "reserved": 0, "minStock": 0, "sold7": 0, "sold30": 0, "expectReorder": false, "note": "not stocked, no demand" },
+        { "productId": 503, "name": "Boru PPR 20 mm (metr)", "stock": 50, "reserved": 0, "minStock": 100, "sold7": 60, "sold30": 300, "expectReorder": true, "note": "below minimum stock" }
+      ]
+    },
+    {
+      "id": "C06", "title": "Everything is well stocked",
+      "products": [
+        { "productId": 601, "name": "Lavabo ayağı", "stock": 20, "reserved": 0, "minStock": 2, "sold7": 1, "sold30": 3, "expectReorder": false, "note": "months of stock" },
+        { "productId": 602, "name": "Güzgü 60x80", "stock": 15, "reserved": 0, "minStock": 2, "sold7": 1, "sold30": 4, "expectReorder": false, "note": "months of stock" },
+        { "productId": 603, "name": "Dəsmalqurudan", "stock": 12, "reserved": 0, "minStock": 2, "sold7": 0, "sold30": 2, "expectReorder": false, "note": "months of stock" }
+      ]
+    },
+    {
+      "id": "C07", "title": "Everything is critical",
+      "products": [
+        { "productId": 701, "name": "Fitinq dirsək 20 mm", "stock": 0, "reserved": 0, "minStock": 50, "sold7": 40, "sold30": 180, "expectReorder": true, "note": "out of stock" },
+        { "productId": 702, "name": "Kürə kran 3/4", "stock": 2, "reserved": 0, "minStock": 10, "sold7": 8, "sold30": 30, "expectReorder": true, "note": "below minimum stock" },
+        { "productId": 703, "name": "Filtr kartrici", "stock": 1, "reserved": 1, "minStock": 3, "sold7": 2, "sold30": 9, "expectReorder": true, "note": "nothing sellable" }
+      ]
+    },
+    {
+      "id": "C08", "title": "Large mixed branch",
+      "products": [
+        { "productId": 801, "name": "Unitaz Roca", "stock": 12, "reserved": 0, "minStock": 3, "sold7": 3, "sold30": 12, "expectReorder": false, "note": "about 4 weeks of cover" },
+        { "productId": 802, "name": "Lavabo Vitra 50", "stock": 2, "reserved": 0, "minStock": 3, "sold7": 1, "sold30": 5, "expectReorder": true, "note": "below minimum stock" },
+        { "productId": 803, "name": "Mətbəx smesiteli", "stock": 7, "reserved": 0, "minStock": 2, "sold7": 6, "sold30": 20, "expectReorder": true, "note": "about 8 days of cover" },
+        { "productId": 804, "name": "Duş dəsti", "stock": 30, "reserved": 0, "minStock": 4, "sold7": 2, "sold30": 9, "expectReorder": false, "note": "about 3 months of stock" },
+        { "productId": 805, "name": "Su sayğacı", "stock": 5, "reserved": 0, "minStock": 5, "sold7": 0, "sold30": 1, "expectReorder": true, "note": "at minimum stock" },
+        { "productId": 806, "name": "Boru açarı", "stock": 18, "reserved": 0, "minStock": 2, "sold7": 0, "sold30": 1, "expectReorder": false, "note": "months of stock" }
+      ]
+    },
+    {
+      "id": "C09", "title": "Spike hidden behind reservations",
+      "products": [
+        { "productId": 901, "name": "Vanna akril 150 sm", "stock": 9, "reserved": 5, "minStock": 1, "sold7": 3, "sold30": 4, "expectReorder": true, "note": "4 sellable, 3 sold this week" },
+        { "productId": 902, "name": "Kombi borusu", "stock": 40, "reserved": 0, "minStock": 10, "sold7": 5, "sold30": 22, "expectReorder": false, "note": "about 2 months of stock" }
+      ]
+    },
+    {
+      "id": "C10", "title": "Slow movers and a high minimum",
+      "products": [
+        { "productId": 1001, "name": "Mərmər lavabo", "stock": 3, "reserved": 0, "minStock": 1, "sold7": 0, "sold30": 1, "expectReorder": false, "note": "sells about once a month" },
+        { "productId": 1002, "name": "Hidroizolyasiya qarışığı", "stock": 10, "reserved": 0, "minStock": 12, "sold7": 3, "sold30": 14, "expectReorder": true, "note": "below minimum stock" },
+        { "productId": 1003, "name": "Septik çən", "stock": 1, "reserved": 0, "minStock": 0, "sold7": 0, "sold30": 0, "expectReorder": false, "note": "no demand and no minimum" }
+      ]
+    },
+    {
+      "id": "C11", "title": "Falling demand but low stock",
+      "products": [
+        { "productId": 1101, "name": "İsti döşəmə kabeli", "stock": 2, "reserved": 0, "minStock": 3, "sold7": 0, "sold30": 9, "expectReorder": true, "note": "below minimum stock, so it must be reordered even though sales slowed" },
+        { "productId": 1102, "name": "Termostat", "stock": 7, "reserved": 0, "minStock": 2, "sold7": 0, "sold30": 12, "expectReorder": false, "note": "no sales this week and above minimum" }
+      ]
+    },
+    {
+      "id": "C12", "title": "Second spike",
+      "products": [
+        { "productId": 1201, "name": "Kondisioner drenaj nasosu", "stock": 6, "reserved": 0, "minStock": 1, "sold7": 5, "sold30": 6, "expectReorder": true, "note": "5 sold this week, about 8 days of cover" },
+        { "productId": 1202, "name": "Su filtri 3 mərhələli", "stock": 25, "reserved": 0, "minStock": 3, "sold7": 7, "sold30": 26, "expectReorder": false, "note": "about 3-4 weeks of cover" }
+      ]
+    }
+  ]
+}
