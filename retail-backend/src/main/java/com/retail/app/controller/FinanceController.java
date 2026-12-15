@@ -78,6 +78,17 @@ public class FinanceController {
         }
     }
 
+    // Əməliyyatı redaktə et (yalnız əl ilə daxil edilmiş Mədaxil / Məxaric)
+    // URL: PUT /api/finance/{id}
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateTransaction(@PathVariable Long id, @RequestBody TransactionRequest request) {
+        try {
+            return ResponseEntity.ok(financeService.updateTransaction(id, request));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     // --- YENİ ƏLAVƏ: Silmə Funksiyası ---
     // URL: DELETE /api/finance/{id}
     @DeleteMapping("/{id}")
