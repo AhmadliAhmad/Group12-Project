@@ -1,0 +1,104 @@
+# Alert rules. Each alert has the metric, its threshold and the reason for that threshold.
+# Response steps for every alert: docs/monitoring.md (the "runbook" label is the section name).
+groups:
+  - name: system
+    rules:
+      - alert: BackendDown
+        expr: up{job="retail-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: system
+          runbook: backenddown
+        annotations:
+          summary: "The backend is not answering; nobody can sell or log in."
+          metric: "up{job=retail-backend}"
+          value: "{{ $value }} (0 = down)"
+          threshold: "= 0 for 1 minute"
+          reason: "Every page needs the backend, so one minute down already stops sales."
+
+      - alert: HighApiErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="retail-backend", uri=~"/api/.*", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="retail-backend", uri=~"/api/.*"}[5m]))
+            > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          category: system
+          runbook: highapierrorrate
+        annotations:
+          summary: "More than 5% of API requests fail with a server error."
+          metric: "share of /api requests with HTTP 5xx (5 min)"
+          value: "{{ $value | humanizePercentage }}"
+          threshold: "> 5% for 2 minutes"
+          reason: "A healthy POS has almost no 5xx errors; 1 in 20 failing means sales or payments are being lost."
+
+      - alert: SlowApiResponses
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="retail-backend", uri=~"/api/.*", uri!="/api/ai/reorder-suggestions"}[5m])))
+            > 1
+        for: 5m
+        labels:
+          severity: warning
+          category: system
+          runbook: slowapiresponses
+        annotations:
+          summary: "The slowest 5% of API requests take more than 1 second."
+          metric: "p95 response time of /api requests (5 min, AI endpoint excluded)"
+          value: "{{ $value | printf \"%.2f\" }} s"
+          threshold: "> 1 s for 5 minutes"
+          reason: "A cashier scanning items needs answers in under a second; slower than that queues customers at the till."
+
+  - name: business
+    rules:
+      - alert: LowStockProducts
+        expr: retail_stock_below_min_products > 5
+        for: 0m
+        labels:
+          severity: warning
+          category: business
+          runbook: lowstockproducts
+        annotations:
+          summary: "Branch {{ $labels.store }} has {{ $value }} products at or below minimum stock."
+          metric: "retail_stock_below_min_products (per branch)"
+          value: "{{ $value }} products"
+          threshold: "> 5 products"
+          reason: "With more than 5 products under their minimum, the branch starts turning customers away; it is time to reorder."
+
+  - name: ai
+    rules:
+      - alert: AiFallbackRateHigh
+        expr: |
+          (
+            sum(increase(retail_ai_reorder_requests_total{source="fallback", reason!="ai_disabled"}[30m]))
+              / sum(increase(retail_ai_reorder_requests_total[30m]))
+          ) > 0.5
+          and sum(increase(retail_ai_reorder_requests_total[30m])) >= 2
+        for: 0m
+        labels:
+          severity: warning
+          category: ai
+          runbook: aifallbackratehigh
+        annotations:
+          summary: "More than half of AI reorder requests fell back to the rule-based plan."
+          metric: "share of AI reorder requests that fell back (30 min)"
+          value: "{{ $value | humanizePercentage }}"
+          threshold: "> 50% (at least 2 requests)"
+          reason: "Occasional fallbacks are expected, but more than half means the AI provider, key or credits are broken."
+
+      - alert: AiSlowResponses
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(retail_ai_reorder_latency_seconds_bucket{source="ai"}[30m])))
+            > 15
+        for: 0m
+        labels:
+          severity: warning
+          category: ai
+          runbook: aislowresponses
+        annotations:
+          summary: "AI reorder answers are close to the 20-second timeout."
+          metric: "p95 AI reorder response time (30 min)"
+          value: "{{ $value | printf \"%.1f\" }} s"
+          threshold: "> 15 s"
+          reason: "The request gives up at 20 s; above 15 s many answers will soon time out and fall back."
