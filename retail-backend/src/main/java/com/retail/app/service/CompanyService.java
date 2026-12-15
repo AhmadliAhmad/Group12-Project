@@ -2,6 +2,7 @@ package com.retail.app.service;
 
 import com.retail.app.model.CashTransaction;
 import com.retail.app.model.Company;
+import com.retail.app.model.SafeTransaction;
 import com.retail.app.model.Store;
 import com.retail.app.model.User;
 import com.retail.app.model.enums.ExpenseCategory;
@@ -9,6 +10,7 @@ import com.retail.app.model.enums.Role;
 import com.retail.app.model.enums.TransactionType;
 import com.retail.app.repository.CashTransactionRepository;
 import com.retail.app.repository.CompanyRepository;
+import com.retail.app.repository.SafeTransactionRepository;
 import com.retail.app.repository.StoreRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -25,6 +28,7 @@ public class CompanyService {
     private final CompanyRepository companyRepository;
     private final StoreRepository storeRepository;
     private final CashTransactionRepository cashTransactionRepository;
+    private final SafeTransactionRepository safeTransactionRepository;
     private final SecurityUtils securityUtils;
 
     // --- 1. SİYAHI (FİLİALA GÖRƏ) ---
@@ -188,6 +192,21 @@ public class CompanyService {
     // --- 8. TARİXÇƏ ---
     public List<CashTransaction> getCompanyPayments(Long companyId) {
         Company company = companyRepository.findById(companyId).orElseThrow();
-        return cashTransactionRepository.findAllByDescriptionContaining(company.getName());
+        List<CashTransaction> payments = new ArrayList<>(cashTransactionRepository.findAllByDescriptionContaining(company.getName()));
+
+        // Admin kassasından edilən ödənişlər də tarixçədə görünsün (yalnız göstərmək üçün, bazaya yazılmır)
+        for (SafeTransaction s : safeTransactionRepository.findAllByCompanyId(companyId)) {
+            CashTransaction view = new CashTransaction();
+            view.setId(-s.getId()); // Kassa əməliyyatları ilə toqquşmasın
+            view.setAmount(s.getAmount());
+            view.setType(TransactionType.EXPENSE);
+            view.setExpenseCategory(ExpenseCategory.COMPANY_PAYMENT);
+            view.setDescription(s.getDescription());
+            view.setStore(s.getStore());
+            view.setUser(s.getUser());
+            view.setDate(s.getDate());
+            payments.add(view);
+        }
+        return payments;
     }
 }

@@ -204,7 +204,7 @@ const FinancePage = () => {
             loadData();
         } catch (error) {
             console.error(error);
-            alert("Köçürmə zamanı xəta baş verdi.");
+            alert(error.response?.data?.message || "Köçürmə zamanı xəta baş verdi.");
         }
     };
 
