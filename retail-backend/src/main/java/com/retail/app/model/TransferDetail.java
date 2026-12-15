@@ -1,5 +1,6 @@
 package com.retail.app.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ public class TransferDetail {
 
     @ManyToOne
     @JoinColumn(name = "transfer_header_id")
+    @JsonIgnore // Sonsuz dövrün qarşısını alır (Header -> Detail -> Header...)
     private TransferHeader transferHeader;
 
     @ManyToOne
