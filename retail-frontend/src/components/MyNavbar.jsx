@@ -13,6 +13,7 @@ import {
   FaTruck,
   FaHistory,
   FaShoppingCart,
+  FaRobot,
 } from "react-icons/fa";
 import { logoutUser, getCurrentUser } from "../api/authService";
 
@@ -110,6 +111,13 @@ const MyNavbar = () => {
               {isManagerOrAdmin && (
                 <Nav.Link as={Link} to="/finance" onClick={closeMenu}>
                   <FaWallet className="me-1" /> Kassa
+                </Nav.Link>
+              )}
+
+              {/* AI sifariş tövsiyəsi - ADMIN, MENECER və MÜDÜR */}
+              {isManagerOrAdmin && (
+                <Nav.Link as={Link} to="/ai-reorder" onClick={closeMenu} className="text-info fw-bold">
+                  <FaRobot className="me-1" /> AI Sifariş
                 </Nav.Link>
               )}
 

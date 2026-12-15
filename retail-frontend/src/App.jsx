@@ -30,6 +30,7 @@ import UsersPage from './pages/UsersPage';
 import StorePage from './pages/StorePage';
 import ReportsPage from './pages/ReportsPage'; // YENİ: Hesabatlar səhifəsi
 import AdminSafePage from './pages/AdminSafePage'; // YENİ: Admin Kassası
+import AiReorderPage from './pages/AiReorderPage'; // AI sifariş tövsiyəsi
 
 import { Container } from 'react-bootstrap';
 
@@ -75,6 +76,7 @@ function App() {
                     <Route path="/stores" element={isAuthenticated ? <StorePage /> : <Navigate to="/login" />} />
                     <Route path="/reports" element={isAuthenticated ? <ReportsPage /> : <Navigate to="/login" />} />
                     <Route path="/admin-safe" element={isAuthenticated ? <AdminSafePage /> : <Navigate to="/login" />} />
+                    <Route path="/ai-reorder" element={isAuthenticated ? <AiReorderPage /> : <Navigate to="/login" />} />
 
                     {/* --- 404 (Tapılmadı) --- */}
                     <Route path="*" element={<Navigate to={isAuthenticated ? "/" : "/login"} />} />

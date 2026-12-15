@@ -26,12 +26,13 @@ Video presentation: https://youtu.be/h_vYt9ejSrE
 8. [Local development without Docker](#local-development-without-docker)
 9. [Roles and permissions](#roles-and-permissions)
 10. [Business rules](#business-rules)
-11. [API reference](#api-reference)
-12. [Testing](#testing)
-13. [CI/CD](#cicd)
-14. [Troubleshooting](#troubleshooting)
-15. [Legacy SWRMS API v1 prototype](#legacy-swrms-api-v1-prototype)
-16. [Team](#team)
+11. [AI reorder suggestions](#ai-reorder-suggestions)
+12. [API reference](#api-reference)
+13. [Testing](#testing)
+14. [CI/CD](#cicd)
+15. [Troubleshooting](#troubleshooting)
+16. [Legacy SWRMS API v1 prototype](#legacy-swrms-api-v1-prototype)
+17. [Team](#team)
 
 ---
 
@@ -51,6 +52,7 @@ Video presentation: https://youtu.be/h_vYt9ejSrE
 | Admin safe | **Admin Kassası** (`/admin-safe`) | Safe balance per branch, pay suppliers from the safe, safe history |
 | Reports | **Hesabatlar** (`/reports`) | Income, expenses by category, net cash, turnover, cost of goods, gross profit and per-seller performance for any date range |
 | Administration | **İşçilər** / **Filiallar** (`/users`, `/stores`) | Manage employees, roles, passwords and branches |
+| AI | **AI Sifariş** (`/ai-reorder`) | An AI model (OpenAI or Claude) suggests which products to reorder and how many, from stock and recent sales; checked against business rules, with a rule-based fallback |
 
 ## Tech stack
 
@@ -201,6 +203,9 @@ Real values live in `.env`, which is git-ignored. `.env.example` is the committe
 | `POSTGRES_PASSWORD` | database, backend | Database password |
 | `JWT_SECRET` | backend | Base64 key (at least 32 bytes) used to sign login tokens. Generate one with `openssl rand -base64 32` |
 | `DEMO_DATA` | backend | `true` fills an empty database with demo data (local only) |
+| `OPENAI_API_KEY` | backend | OpenAI API key for AI reorder suggestions (used first when set; the account needs credits). Never sent to the browser |
+| `OPENAI_MODEL` | backend | OpenAI model, default `gpt-5.4-mini` |
+| `ANTHROPIC_API_KEY` | backend | Claude API key, used when no OpenAI key is set. With neither key, the page uses the rule-based suggestions only |
 
 Changing `JWT_SECRET` logs everyone out (old tokens stop working). Changing the database password
 after the volume was created has no effect on the existing database; run `docker compose down -v` to
@@ -214,6 +219,11 @@ recreate it.
 | `DB_USERNAME` / `DB_PASSWORD` | `postgres` / `postgres` | Database credentials |
 | `JWT_SECRET` | development key | Token signing key; always set it outside local development |
 | `DEMO_DATA` | `false` | Demo data seeder (`app.demo-data`) |
+| `AI_PROVIDER` | `auto` | `auto` (OpenAI if its key is set, else Claude), `openai` or `anthropic` |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_REASONING_EFFORT` | empty / `gpt-5.4-mini` / `low` | OpenAI settings |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` / `ANTHROPIC_EFFORT` | empty / `claude-opus-5-5` / `low` | Claude settings |
+| `AI_TIMEOUT_SECONDS` | `20` | Longest wait for the AI before falling back to the rules |
+| `AI_ENABLED` | `true` | Set to `false` to switch the AI off and use the rules only |
 
 Docker Compose sets these for the backend container automatically from `.env`.
 
@@ -308,6 +318,53 @@ Rules enforced by the backend:
   credit, supplier payments, refunds), net cash, sales turnover, cost of goods, gross profit, and
   sales/profit per seller.
 
+## AI reorder suggestions
+
+**Use case.** A branch manager (ADMIN, MANAGER or MUDUR) opens **AI Sifariş**, picks the branch (admin
+only) and presses **Tövsiyə al**. The system returns the products to reorder, the quantity, a priority
+and a one-sentence reason in Azerbaijani. Sellers cannot use it, and managers only see their own branch.
+
+**How it works** (`retail-backend/src/main/java/com/retail/app/ai`):
+
+1. `AiReorderService` builds a snapshot for every product of the branch: stock, reserved units,
+   available (= stock − reserved), minimum stock, and net units sold in the last 7 and 30 days
+   (returns subtracted, cancelled sales left out).
+2. The snapshot goes to the configured model with the same instructions (`ReorderPrompt`) and
+   **structured outputs**, so the answer always matches the `ReorderPlan` JSON schema:
+   - `OpenAiReorderClient`: OpenAI Chat Completions (`gpt-5.4-mini`, reasoning effort `low`),
+     `response_format` `json_schema` in strict mode;
+   - `ClaudeReorderClient`: Claude (`claude-opus-5-5`, effort `low`); if the model declines, the API's
+     server-side fallback retries on another model.
+3. `ReorderRules.validate` checks the answer against the business rules:
+   - every product id exists in the branch, and none appears twice;
+   - quantity is at least 1 and at most 3× the expected monthly sales + 2× minimum stock;
+   - priority and reason are present, and the reason is at most 300 characters;
+   - every **critical** product (available ≤ minimum stock) is in the list.
+4. If there is no API key, the call fails or takes longer than 20 seconds, the model declines, or
+   any check fails, `ReorderAdvisor` uses the **rule-based plan** instead: cover 14 days of sales
+   at the 30-day average, plus the minimum stock. The page shows which source was used and why.
+
+**Why this approach.** Ordering from a simple 30-day average misses trends: a product whose sales
+jumped this week runs out, and a product that stopped selling gets reordered anyway. The AI reads both
+the 7-day and the 30-day pace and explains each decision in plain words. The structured schema and
+the rule checks make sure a wrong answer can never reach the user, and the rules keep the page working
+when the AI is unavailable.
+
+**Metrics** (Micrometer, for monitoring): `retail.ai.reorder.requests` (tags `source` = `ai` or
+`fallback`, `reason` = fallback reason) and `retail.ai.reorder.latency` (tag `source`).
+
+**Evaluation.** `retail-backend/src/test/resources/ai-eval/reorder-cases.json` holds 12 branch
+snapshots with 37 labelled reorder decisions, including demand spikes, products that stopped selling
+and stock hidden by reservations. The rule-only baseline gets 32/37 (86.5%) right. To measure the AI on
+the same set (12 API calls; needs `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in the environment):
+
+```bash
+cd retail-backend && AI_EVAL=true ./mvnw test -Dtest=ReorderEvaluationTest
+```
+
+The report (decision accuracy, check pass rate, fallback rate, response time p50/p95) is written to
+`retail-backend/target/ai-eval/report.md`. Set `AI_EVAL_RUNS=3` to run every case three times.
+
 ## API reference
 
 All paths start with `/api`. Send `Authorization: Bearer <token>` except for `/api/auth/*`.
@@ -379,13 +436,17 @@ The response contains `token`, `role`, `fullName`, `storeId` and `storeName`.
 | PUT | `/users/{id}/change-password` | Change an employee's password |
 | DELETE | `/users/{id}` | Delete an employee |
 | GET / POST | `/stores` | List / create branches |
+| **AI** | | |
+| GET | `/ai/reorder-suggestions?storeId=` | AI reorder suggestions for a branch (ADMIN any branch; MANAGER, MUDUR own branch) |
+| GET | `/ai/status` | Whether the AI is configured (`aiEnabled`) |
 
-Errors from the admin safe and cash-editing endpoints are returned as HTTP 400 with
+Errors from the admin safe, cash-editing and AI endpoints are returned as HTTP 400 with
 `{"message": "..."}`.
 
 ## Testing
 
-Backend tests (Spring context test; needs the database from `docker compose up -d database`):
+Backend tests: unit tests for the AI rules, output checks and fallback, the AI test-set baseline, and
+a Spring context test that needs the database from `docker compose up -d database`:
 
 ```bash
 cd retail-backend && ./mvnw test
