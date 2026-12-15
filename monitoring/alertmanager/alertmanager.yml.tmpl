@@ -1,0 +1,21 @@
+# Alertmanager: sends alerts to Telegram. start.sh fills in the chat id and token from .env
+# (TELEGRAM_CHAT_ID, TELEGRAM_BOT_TOKEN); the token is written to a file and never logged.
+route:
+  receiver: telegram
+  group_by: [alertname, store]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /tmp/telegram_bot_token
+        chat_id: __TELEGRAM_CHAT_ID__
+        api_url: __TELEGRAM_API_URL__
+        parse_mode: HTML
+        send_resolved: true
+        message: '{{ template "telegram.retail" . }}'
+
+templates:
+  - /etc/alertmanager/templates/*.tmpl

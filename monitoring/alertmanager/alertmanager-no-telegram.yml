@@ -1,0 +1,6 @@
+# Used when TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty: alerts are only shown in the
+# Alertmanager page (http://localhost:9093) and in Grafana, nothing is sent.
+route:
+  receiver: none
+receivers:
+  - name: none
